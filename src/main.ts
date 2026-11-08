@@ -6,6 +6,7 @@ import { StandardFeedView, VIEW_ATMOSPHERE_STANDARD_FEED } from "views/standardf
 import { ATClient } from "lib/client";
 import { Clipper } from "lib/clipper";
 import { registerIcons } from "./icons";
+import { ManualOAuthModal } from "./components/manualOAuthModal";
 
 export default class AtmospherePlugin extends Plugin {
 	settings: AtProtoSettings = DEFAULT_SETTINGS;
@@ -60,6 +61,14 @@ export default class AtmospherePlugin extends Plugin {
 			id: "open-feed",
 			name: "Open feed",
 			callback: () => { void this.activateView(VIEW_ATMOSPHERE_STANDARD_FEED); },
+		});
+
+		this.addCommand({
+			id: "enter-oauth-callback",
+			name: "Enter callback URL",
+			callback: () => {
+				new ManualOAuthModal(this.app, this).open();
+			},
 		});
 
 		this.addCommand({

@@ -12,6 +12,39 @@ import { Notice } from 'obsidian';
 import { isDid, type ActorIdentifier } from "@atcute/lexicons/syntax";
 import metadata from '../../../client-metadata.json' with { type: 'json' };
 
+export function parseOAuthCallbackInput(input: string): URLSearchParams {
+	const trimmed = input.trim();
+	const hashIndex = trimmed.indexOf('#');
+	const queryIndex = trimmed.indexOf('?');
+
+	let paramString = '';
+	if (hashIndex !== -1 && (queryIndex === -1 || hashIndex > queryIndex)) {
+		paramString = trimmed.slice(hashIndex + 1);
+	} else if (queryIndex !== -1) {
+		const afterQuery = trimmed.slice(queryIndex + 1);
+		const innerHashIndex = afterQuery.indexOf('#');
+		paramString = innerHashIndex !== -1 ? afterQuery.slice(0, innerHashIndex) : afterQuery;
+	} else {
+		paramString = trimmed.replace(/^[#?]/, '');
+	}
+
+	const params = new URLSearchParams(paramString);
+	if (!params.get('code') && !params.get('error')) {
+		if (hashIndex !== -1) {
+			const altParams = new URLSearchParams(trimmed.slice(hashIndex + 1));
+			if (altParams.get('code') || altParams.get('error')) {
+				return altParams;
+			}
+		}
+		if (queryIndex !== -1) {
+			const altParams = new URLSearchParams(trimmed.slice(queryIndex + 1));
+			if (altParams.get('code') || altParams.get('error')) {
+				return altParams;
+			}
+		}
+	}
+	return params;
+}
 
 export class OAuthHandler {
 	private callbackResolver: ((value: URLSearchParams) => void) | null = null;
@@ -28,6 +61,22 @@ export class OAuthHandler {
 		})
 	}
 
+	get isWaiting(): boolean {
+		return this.callbackResolver !== null;
+	}
+
+	cancel(): void {
+		if (this.callbackTimeout) {
+			clearTimeout(this.callbackTimeout);
+			this.callbackTimeout = null;
+		}
+		if (this.callbackRejecter) {
+			this.callbackRejecter(new Error('Login canceled by user'));
+		}
+		this.callbackResolver = null;
+		this.callbackRejecter = null;
+	}
+
 	handleCallback(params: URLSearchParams): void {
 		if (this.callbackResolver) {
 			if (this.callbackTimeout) {
@@ -37,6 +86,8 @@ export class OAuthHandler {
 			this.callbackResolver(params);
 			this.callbackResolver = null;
 			this.callbackRejecter = null;
+		} else {
+			throw new Error('No login in progress to receive callback');
 		}
 	}
 

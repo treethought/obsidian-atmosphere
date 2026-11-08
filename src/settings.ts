@@ -61,6 +61,44 @@ export class SettingTab extends PluginSettingTab {
 							new Notice("Logged out successfully");
 						})
 				);
+		} else if (this.plugin.client.isWaitingForOAuth) {
+			new Setting(containerEl)
+				.setName("Authorization in progress")
+				.setDesc("Waiting for approval in browser. If your browser did not automatically redirect, paste the link below.")
+				.addButton((button) =>
+					button
+						.setButtonText("Cancel login")
+						.onClick(() => {
+							this.plugin.client.cancelLogin();
+							this.display();
+						})
+				);
+
+			let manualInput: HTMLInputElement;
+			new Setting(containerEl)
+				.setName("Manual callback URL")
+				.setDesc("Paste the callback link or full browser URL from the callback page")
+				.addText((text) => {
+					manualInput = text.inputEl;
+					text.setPlaceholder("Paste link here");
+				})
+				.addButton((button) =>
+					button
+						.setButtonText("Submit")
+						.setCta()
+						.onClick(() => {
+							const val = manualInput.value.trim();
+							if (!val) {
+								new Notice("Please paste the callback link or URL first.");
+								return;
+							}
+							try {
+								this.plugin.client.handleOAuthCallback(val);
+							} catch (e) {
+								new Notice("Failed to process callback: " + (e instanceof Error ? e.message : String(e)));
+							}
+						})
+				);
 		} else {
 			let handleInput: HTMLInputElement;
 
@@ -90,21 +128,27 @@ export class SettingTab extends PluginSettingTab {
 
 							try {
 								button.setDisabled(true);
-								button.setButtonText("Logging in...");
+								button.setButtonText("Opening browser...");
 
 								new Notice("Opening browser for authorization...");
-								await this.plugin.client.login(handle)
+								const loginPromise = this.plugin.client.login(handle);
+
+								// Render waiting state with manual callback input field
+								setTimeout(() => {
+									this.display();
+								}, 300);
+
+								await loginPromise;
 								this.plugin.settings.did = this.plugin.client.actor?.did;
 								await this.plugin.saveSettings();
 
-								this.display()
+								this.display();
 								new Notice(`Successfully logged in as ${this.plugin.client.actor!.handle}`);
 							} catch (error) {
 								console.error("Login failed:", error);
 								const errorMessage = error instanceof Error ? error.message : String(error);
 								new Notice(`Authentication failed: ${errorMessage}`);
-								button.setDisabled(false);
-								button.setButtonText("Log in");
+								this.display();
 							}
 						})
 				);

@@ -2,7 +2,7 @@ import { Client, FetchHandlerObject, simpleFetchHandler } from "@atcute/client";
 import { resolveActor } from "./identity";
 import { isActorIdentifier } from "@atcute/lexicons/syntax";
 import { ResolvedActor } from "@atcute/identity-resolver";
-import { OAuthHandler, } from "./oauth/oauth";
+import { OAuthHandler, parseOAuthCallbackInput } from "./oauth/oauth";
 import { OAuthUserAgent } from "@atcute/oauth-browser-client";
 
 export class ATClient extends Client {
@@ -19,6 +19,14 @@ export class ATClient extends Client {
 
 	get loggedIn(): boolean {
 		return !!this.hh.agent && !!this.actor;
+	}
+
+	get isWaitingForOAuth(): boolean {
+		return this.oauth.isWaiting;
+	}
+
+	cancelLogin(): void {
+		this.oauth.cancel();
 	}
 
 	async login(identifier: string): Promise<void> {
@@ -50,8 +58,9 @@ export class ATClient extends Client {
 		this.hh.clearCache();
 	}
 
-	handleOAuthCallback(params: URLSearchParams): void {
-		this.oauth.handleCallback(params);
+	handleOAuthCallback(params: URLSearchParams | string): void {
+		const parsed = typeof params === 'string' ? parseOAuthCallbackInput(params) : params;
+		this.oauth.handleCallback(parsed);
 	}
 }
 
